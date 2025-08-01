@@ -13,6 +13,9 @@ import pkg from '../package.json';
 import appState from '@builder.io/app-context';
 import { getTranslationModel } from './model-template';
 import { action } from 'mobx';
+import { ConfigurationDialog } from './configuration-dialog';
+import React from 'react';
+import ReactDOM from 'react-dom';
 
 // ============================================================================
 // LOKALISE API TYPE DEFINITIONS
@@ -151,10 +154,93 @@ export class LokaliseApi {
           hasApiToken: !!this.apiToken,
           hasProjectId: !!this.projectId
         });
+        
+        // Show configuration dialog when required settings are missing
+        this.showConfigurationDialog();
         this.resolveLoaded!();
       }
     } else {
       console.log('⚠️ No Lokalise plugin settings found');
+      
+      // Try loading from localStorage as fallback
+      this.backendUrl = localStorage.getItem('lokalise_backend_url');
+      this.apiToken = localStorage.getItem('lokalise_api_token'); 
+      this.projectId = localStorage.getItem('lokalise_project_id');
+      
+      if (this.backendUrl && this.apiToken) {
+        console.log('✅ Loaded configuration from localStorage');
+        this.resolveLoaded!();
+      } else {
+        console.log('⚠️ No configuration found, showing setup dialog');
+        this.showConfigurationDialog();
+        this.resolveLoaded!();
+      }
+    }
+  }
+
+  // ==========================================================================
+  // CONFIGURATION DIALOG
+  // ==========================================================================
+  // Show the configuration dialog when settings are missing or invalid
+  private showConfigurationDialog() {
+    try {
+      // Create a dialog container
+      const dialogContainer = document.createElement('div');
+      document.body.appendChild(dialogContainer);
+      
+      const currentConfig = {
+        backendUrl: this.backendUrl || 'https://talented-delight-production.up.railway.app',
+        apiToken: this.apiToken || '',
+        projectId: this.projectId || ''
+      };
+      
+      const handleSave = (config: { backendUrl: string; apiToken: string; projectId: string }) => {
+        // Save to plugin settings if available
+        const organizationSettings = appState.user.organization?.value?.settings;
+        const pluginSettings = organizationSettings?.plugins?.get('@builder.io/plugin-lokalise');
+        
+        if (pluginSettings) {
+          pluginSettings.set('backendUrl', config.backendUrl);
+          pluginSettings.set('apiToken', config.apiToken);
+          pluginSettings.set('projectId', config.projectId);
+        }
+        
+        // Save to localStorage as backup
+        localStorage.setItem('lokalise_backend_url', config.backendUrl);
+        localStorage.setItem('lokalise_api_token', config.apiToken);
+        localStorage.setItem('lokalise_project_id', config.projectId);
+        
+        // Update instance variables
+        this.backendUrl = config.backendUrl;
+        this.apiToken = config.apiToken;
+        this.projectId = config.projectId;
+        
+        console.log('✅ Configuration saved successfully');
+        appState.snackBar.show('Lokalise configuration saved!');
+        
+        // Clean up dialog
+        ReactDOM.unmountComponentAtNode(dialogContainer);
+        document.body.removeChild(dialogContainer);
+      };
+      
+      const handleClose = () => {
+        ReactDOM.unmountComponentAtNode(dialogContainer);
+        document.body.removeChild(dialogContainer);
+      };
+      
+      // Render the configuration dialog
+      ReactDOM.render(
+        React.createElement(ConfigurationDialog, {
+          open: true,
+          onClose: handleClose,
+          onSave: handleSave,
+          currentConfig
+        }),
+        dialogContainer
+      );
+    } catch (error) {
+      console.error('💥 Error loading configuration dialog:', error);
+      appState.snackBar.show('Error loading configuration dialog. Please check the console.');
     }
   }
 
@@ -522,7 +608,29 @@ export const api = new LokaliseApi();
 
 // Register the translation model with Builder.io
 // This creates the UI for managing translation jobs within Builder.io
-appState.models.register(getTranslationModel());
+// Wait for appState to be ready before registering
+if (appState.models && typeof appState.models.register === 'function') {
+  const model = getTranslationModel();
+  if (model) {
+    appState.models.register(model);
+    console.log('✅ Translation model registered successfully');
+  } else {
+    console.log('⚠️ Translation model not found, skipping registration');
+  }
+} else {
+  console.log('⚠️ appState.models.register not available, deferring model registration');
+  
+  // Try to register after a delay when appState is fully loaded
+  setTimeout(() => {
+    if (appState.models && typeof appState.models.register === 'function') {
+      const model = getTranslationModel();
+      if (model) {
+        appState.models.register(model);
+        console.log('✅ Translation model registered successfully (deferred)');
+      }
+    }
+  }, 1000);
+}
 
 // Action to handle translation job state changes
 // This is called when a translation job is published or updated in Builder.io
