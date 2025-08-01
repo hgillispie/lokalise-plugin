@@ -130,9 +130,10 @@ export class LokaliseApi {
       console.log('🔗 Loading Lokalise configuration from Builder.io settings');
       
       // Extract settings using MobX .get() method for observables
-      this.backendUrl = pluginSettings.get('backendUrl') || null;
-      this.apiToken = pluginSettings.get('apiToken') || null;
-      this.projectId = pluginSettings.get('projectId') || null;
+      // Also try direct property access as backup
+      this.backendUrl = pluginSettings.get('backendUrl') || pluginSettings.backendUrl || null;
+      this.apiToken = pluginSettings.get('apiToken') || pluginSettings.apiToken || null;
+      this.projectId = pluginSettings.get('projectId') || pluginSettings.projectId || null;
       
       console.log('📋 Configuration loaded:', {
         hasBackendUrl: !!this.backendUrl,
@@ -155,8 +156,10 @@ export class LokaliseApi {
           hasProjectId: !!this.projectId
         });
         
-        // Show configuration dialog when required settings are missing
-        this.showConfigurationDialog();
+        // TODO: Fix React dialog rendering issue
+        // this.showConfigurationDialog();
+        console.log('⚠️ Configuration dialog disabled due to React rendering error');
+        console.log('💡 Please configure via Builder.io plugin settings or use window.resetLokalisePlugin() in console');
         this.resolveLoaded!();
       }
     } else {
@@ -174,17 +177,18 @@ export class LokaliseApi {
         console.log('✅ Loaded configuration from localStorage');
         this.resolveLoaded!();
       } else {
-        console.log('⚠️ No configuration found, showing setup dialog');
-        this.showConfigurationDialog();
+        console.log('⚠️ No configuration found');
+        console.log('💡 Please configure via Builder.io plugin settings or use window.resetLokalisePlugin() in console');
         this.resolveLoaded!();
       }
     }
     
     // Check for force configuration flag (from resetLokalisePlugin)
     if (localStorage.getItem('force-lokalise-config') === 'true') {
-      console.log('🔧 Force configuration flag detected, showing setup dialog');
+      console.log('🔧 Force configuration flag detected');
       localStorage.removeItem('force-lokalise-config');
-      this.showConfigurationDialog();
+      console.log('💡 Configuration dialog disabled due to React rendering error');
+      console.log('💡 Please configure via Builder.io plugin settings');
     }
   }
 
