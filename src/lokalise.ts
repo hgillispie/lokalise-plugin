@@ -162,10 +162,13 @@ export class LokaliseApi {
     } else {
       console.log('⚠️ No Lokalise plugin settings found');
       
-      // Try loading from localStorage as fallback
-      this.backendUrl = localStorage.getItem('lokalise_backend_url');
-      this.apiToken = localStorage.getItem('lokalise_api_token'); 
-      this.projectId = localStorage.getItem('lokalise_project_id');
+      // Try loading from localStorage as fallback (check multiple key patterns)
+      this.backendUrl = localStorage.getItem('lokalise_backend_url') || 
+                       localStorage.getItem(`lokalise-plugin-${pkg.name}`)?.split('|')[0];
+      this.apiToken = localStorage.getItem('lokalise_api_token') ||
+                     localStorage.getItem(`lokalise-plugin-${pkg.name}`)?.split('|')[1];
+      this.projectId = localStorage.getItem('lokalise_project_id') ||
+                      localStorage.getItem(`lokalise-plugin-${pkg.name}`)?.split('|')[2];
       
       if (this.backendUrl && this.apiToken) {
         console.log('✅ Loaded configuration from localStorage');
@@ -175,6 +178,13 @@ export class LokaliseApi {
         this.showConfigurationDialog();
         this.resolveLoaded!();
       }
+    }
+    
+    // Check for force configuration flag (from resetLokalisePlugin)
+    if (localStorage.getItem('force-lokalise-config') === 'true') {
+      console.log('🔧 Force configuration flag detected, showing setup dialog');
+      localStorage.removeItem('force-lokalise-config');
+      this.showConfigurationDialog();
     }
   }
 
