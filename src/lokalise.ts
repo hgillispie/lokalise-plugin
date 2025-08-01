@@ -11,7 +11,7 @@
 
 import pkg from '../package.json';
 import appState from '@builder.io/app-context';
-import { getTranslationModel } from './model-template';
+import { getTranslationModel, translationModelName } from './model-template';
 import { action } from 'mobx';
 import { ConfigurationDialog } from './configuration-dialog';
 import React from 'react';
@@ -381,6 +381,88 @@ export class LokaliseApi {
   }
 
   // ==========================================================================
+  // LOCAL JOB MANAGEMENT
+  // ==========================================================================
+  // Create and manage translation jobs locally using Builder.io's content system
+  async createLocalJob(name: string, contentArray: any[]): Promise<{ id: string }> {
+    console.log(`🆕 Creating local translation job: "${name}" with ${contentArray.length} content entries`);
+    console.log('🔍 Content array:', contentArray.map(c => ({
+      id: c.id,
+      modelId: c.modelId,
+      model: c.model,
+      modelName: c.modelName,
+      name: c.name
+    })));
+    
+    try {
+      // Create a new translation-job using Builder.io's content creation system
+      // Use Builder.io's internal content creation system
+      const translationModel = getTranslationModel();
+      console.log('🔍 Translation model:', translationModel);
+      console.log('🔍 Translation model ID:', translationModel?.id);
+      
+      if (!translationModel) {
+        throw new Error('Translation model not found');
+      }
+      
+      if (!translationModel.id) {
+        throw new Error(`Translation model has no ID. Model: ${JSON.stringify(translationModel)}`);
+      }
+      
+      // Use the same pattern as Smartling plugin - model name as first parameter
+      const newJob = await appState.createContent(translationModel.name, {
+        name: name,
+        meta: {
+          createdBy: pkg.name,
+        },
+        data: {
+          description: `Translation job: ${name}`,
+          entries: contentArray.map(content => getContentReference(content)),
+          jobDetails: {
+            // Initialize with default values - user can configure later
+            project: this.projectId || '',
+            targetLocales: []
+          }
+        }
+      });
+      
+      console.log(`✅ Created local translation job with ID: ${newJob.id}`);
+      
+      return { id: newJob.id };
+    } catch (error) {
+      console.error('💥 Error creating local translation job:', error);
+      throw error;
+    }
+  }
+  
+  async updateLocalJob(jobId: string, contentArray: any[]): Promise<void> {
+    console.log(`🔄 Updating translation job ${jobId} with ${contentArray.length} content entries`);
+    
+    try {
+      // Use the same pattern as Smartling plugin
+      const latestDraft = await appState.getLatestDraft(jobId);
+      const newEntries = contentArray.map(content => getContentReference(content));
+      
+      const draft = {
+        ...latestDraft,
+        data: {
+          ...latestDraft.data,
+          entries: [
+            ...(latestDraft.data.entries || []),
+            ...newEntries,
+          ],
+        },
+      };
+      
+      await appState.updateLatestDraft(draft);
+      console.log(`✅ Updated translation job ${jobId} with ${newEntries.length} new entries`);
+    } catch (error) {
+      console.error('💥 Error updating local translation job:', error);
+      throw error;
+    }
+  }
+
+  // ==========================================================================
   // FRONTEND CONTENT EXTRACTION
   // ==========================================================================
   // Extract translatable content from Builder.io components using custom logic
@@ -416,11 +498,21 @@ export class LokaliseApi {
     // ========================================================================
     // Recursively traverse the content tree to find all translatable text
     // This handles complex nested structures like accordions, tabs, etc.
+    const visited = new WeakSet();
     const traverseContent = (obj: any, path: string[] = [], depth = 0) => {
-      // Prevent infinite recursion
-      if (depth > 10) {
+      // Prevent infinite recursion with both depth and cycle detection
+      if (depth > 15) {
         console.warn('⚠️ Max depth reached, stopping traversal');
         return;
+      }
+      
+      // Prevent cycles by tracking visited objects
+      if (obj && typeof obj === 'object' && visited.has(obj)) {
+        return;
+      }
+      
+      if (obj && typeof obj === 'object') {
+        visited.add(obj);
       }
 
       if (!obj || typeof obj !== 'object') return;
@@ -530,7 +622,7 @@ export class LokaliseApi {
   // Generate meaningful key names based on text content preview
   // This creates human-readable key names that help translators understand context
   private generateTranslationKey(entryName: string, textContent: string, index: number): string {
-    if (!textContent || typeof textContent !== 'string') return `${entryName}_${index}`;
+    if (!textContent || typeof textContent !== 'string') return `${entryName}.text_${index}`;
     
     // Strip HTML tags and get plain text
     const plainText = textContent.replace(/<[^>]*>/g, '').trim();
@@ -544,13 +636,14 @@ export class LokaliseApi {
       .slice(0, 4); // Take first 4 words
     
     if (words.length === 0) {
-      return `${entryName}_text_${index}`;
+      return `${entryName}.text_${index}`;
     }
     
     const slug = words.join('_');
     const prefix = entryName ? entryName.toLowerCase().replace(/[^\w]/g, '_') : 'content';
     
-    return `${prefix}_${slug}`;
+    // Use dot notation to match existing Lokalise key format (like template_8.text_0_innovative_design_solutions)
+    return `${prefix}.text_${index}_${slug}`;
   }
 }
 
@@ -605,5 +698,22 @@ export const onTranslationJobChange = action((job: any) => {
 
 // Register the state change listener
 appState.models.translationJob?.onSnapshot?.(onTranslationJobChange);
+
+// ============================================================================
+// CONTENT REFERENCE HELPER
+// ============================================================================
+// Creates proper Builder.io content references for translation job entries
+// This matches the format expected by the translation-job model
+function getContentReference(content: any) {
+  return {
+    content: {
+      '@type': '@builder.io/core:Reference',
+      id: content.id,
+      model: content.modelName || content.modelId || content.model || 'page',
+    },
+    preview:
+      content.previewUrl || content.meta?.get?.('lastPreviewUrl') || content.meta?.lastPreviewUrl,
+  };
+}
 
 console.log('🎯 Lokalise plugin loaded successfully', { version: pkg.version });
