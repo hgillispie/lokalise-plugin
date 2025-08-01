@@ -21,7 +21,7 @@ import {
   registerEditorOnLoad,
 } from './plugin-helpers';
 import { LokaliseConfigurationEditor } from './lokalise-configuration-editor';
-import { LokaliseApi, Project } from './lokalise';
+import { LokaliseApi, Project, setGlobalApi } from './lokalise';
 import { showJobNotification, showOutdatedNotifications, showConfigurationNotification } from './snackbar-utils';
 import { LokaliseTranslationWorkflow } from './translation-workflow';
 // ConfigurationDialog will be created inline to avoid import issues
@@ -251,8 +251,6 @@ async (settings) => {
     try {
       console.log('🔧 Creating API instances...');
       const copyLokaliseLocales = settings.get('copyLokaliseLocales');
-      const api = new LokaliseApi();
-      console.log('✅ LokaliseApi created');
       
       // ========================================================================
       // CONFIGURATION VALIDATION AND FALLBACK SYSTEM
@@ -294,6 +292,11 @@ async (settings) => {
       }
       
       console.log('🔍 Configuration check:', { backendUrl, apiToken: !!apiToken, projectId, forceConfig });
+      
+      // Create API instance with loaded configuration
+      const api = new LokaliseApi(backendUrl, apiToken, projectId);
+      setGlobalApi(api); // Set the global API instance
+      console.log('✅ LokaliseApi created');
       
       // Show configuration dialog if:
       // 1. API token or project ID is missing, OR

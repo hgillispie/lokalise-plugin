@@ -107,11 +107,16 @@ export class LokaliseApi {
   private apiToken: string | null = null;
   private projectId: string | null = null;
 
-  constructor() {
+  constructor(backendUrl?: string, apiToken?: string, projectId?: string) {
     // Initialize configuration loading on instantiation
     this.loaded = new Promise((resolve) => {
       this.resolveLoaded = resolve;
     });
+    
+    // Accept configuration from plugin.tsx
+    this.backendUrl = backendUrl || null;
+    this.apiToken = apiToken || null;  
+    this.projectId = projectId || null;
     
     this.loadConfiguration();
   }
@@ -122,74 +127,9 @@ export class LokaliseApi {
   // Load Lokalise configuration from Builder.io plugin settings with localStorage fallback
   // This ensures the plugin works even if settings aren't immediately available
   private async loadConfiguration() {
-    // Attempt to load from Builder.io plugin settings first
-    const organizationSettings = appState.user.organization?.value?.settings;
-    const pluginSettings = organizationSettings?.plugins?.get('@builder.io/plugin-lokalise');
-    
-    if (pluginSettings) {
-      console.log('🔗 Loading Lokalise configuration from Builder.io settings');
-      
-      // Extract settings using MobX .get() method for observables
-      // Also try direct property access as backup
-      this.backendUrl = pluginSettings.get('backendUrl') || pluginSettings.backendUrl || null;
-      this.apiToken = pluginSettings.get('apiToken') || pluginSettings.apiToken || null;
-      this.projectId = pluginSettings.get('projectId') || pluginSettings.projectId || null;
-      
-      console.log('📋 Configuration loaded:', {
-        hasBackendUrl: !!this.backendUrl,
-        hasApiToken: !!this.apiToken,
-        hasProjectId: !!this.projectId
-      });
-      
-      // Save to localStorage for fallback
-      if (this.backendUrl) localStorage.setItem('lokalise_backend_url', this.backendUrl);
-      if (this.apiToken) localStorage.setItem('lokalise_api_token', this.apiToken);
-      if (this.projectId) localStorage.setItem('lokalise_project_id', this.projectId);
-      
-      if (this.backendUrl && this.apiToken) {
-        console.log('✅ Lokalise API client configured successfully');
-        this.resolveLoaded!();
-      } else {
-        console.log('⚠️ Missing Lokalise configuration:', {
-          hasBackendUrl: !!this.backendUrl,
-          hasApiToken: !!this.apiToken,
-          hasProjectId: !!this.projectId
-        });
-        
-        // TODO: Fix React dialog rendering issue
-        // this.showConfigurationDialog();
-        console.log('⚠️ Configuration dialog disabled due to React rendering error');
-        console.log('💡 Please configure via Builder.io plugin settings or use window.resetLokalisePlugin() in console');
-        this.resolveLoaded!();
-      }
-    } else {
-      console.log('⚠️ No Lokalise plugin settings found');
-      
-      // Try loading from localStorage as fallback (check multiple key patterns)
-      this.backendUrl = localStorage.getItem('lokalise_backend_url') || 
-                       localStorage.getItem(`lokalise-plugin-${pkg.name}`)?.split('|')[0];
-      this.apiToken = localStorage.getItem('lokalise_api_token') ||
-                     localStorage.getItem(`lokalise-plugin-${pkg.name}`)?.split('|')[1];
-      this.projectId = localStorage.getItem('lokalise_project_id') ||
-                      localStorage.getItem(`lokalise-plugin-${pkg.name}`)?.split('|')[2];
-      
-      if (this.backendUrl && this.apiToken) {
-        console.log('✅ Loaded configuration from localStorage');
-        this.resolveLoaded!();
-      } else {
-        console.log('⚠️ No configuration found');
-        console.log('💡 Please configure via Builder.io plugin settings or use window.resetLokalisePlugin() in console');
-        this.resolveLoaded!();
-      }
-    }
-    
-    // Check for force configuration flag (from resetLokalisePlugin)
-    if (localStorage.getItem('force-lokalise-config') === 'true') {
-      console.log('🔧 Force configuration flag detected');
-      localStorage.removeItem('force-lokalise-config');
-      console.log('💡 Configuration dialog disabled due to React rendering error');
-      console.log('💡 Please configure via Builder.io plugin settings');
-    }
+    // Configuration is handled by plugin.tsx - just resolve immediately
+    console.log('✅ Lokalise API client ready (configuration handled by plugin.tsx)');
+    this.resolveLoaded!();
   }
 
   // ==========================================================================
@@ -617,8 +557,13 @@ export class LokaliseApi {
 // ============================================================================
 // BUILDER.IO INTEGRATION
 // ============================================================================
-// Global API instance for use throughout the plugin
-export const api = new LokaliseApi();
+// Global API instance will be created by plugin.tsx with proper configuration
+export let api: LokaliseApi;
+
+// Function to set the global API instance
+export function setGlobalApi(apiInstance: LokaliseApi) {
+  api = apiInstance;
+}
 
 // Register the translation model with Builder.io
 // This creates the UI for managing translation jobs within Builder.io
