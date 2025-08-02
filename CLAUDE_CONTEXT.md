@@ -301,6 +301,41 @@ This plugin was built with extreme attention to:
 
 **🔥 The plugin is now production-ready and fully functional! 🔥**
 
+## 🆕 **Latest Enhancement: "Select All" Language Picker (v1.0.8)**
+
+### **Feature Added**: Select All Checkbox in Target Language Picker
+**Date Added**: August 1, 2025  
+**Files Modified**: `src/lokalise-configuration-editor.tsx`  
+**Implementation Time**: 15 minutes  
+
+### **What It Does**:
+- Adds "Select All Languages" checkbox at top of language picker dropdown
+- Users can select/deselect all target languages with one click
+- Shows indeterminate state when some (but not all) languages selected
+- Includes visual divider and bold styling for better UX
+
+### **Technical Implementation**:
+```javascript
+// Added computed properties for state management
+get availableLanguages() { return this.project?.languages.filter(...) }
+get isAllSelected() { return this.targetLocales.length === this.availableLanguages.length }  
+get isSomeSelected() { return this.targetLocales.length > 0 && !this.isAllSelected }
+
+// Enhanced onChange handler
+if (event.target.value === 'select-all') {
+  store.targetLocales = store.isAllSelected ? [] : store.availableLanguages.map(lang => lang.lang_iso);
+}
+
+// New UI with "Select All" at top + divider + individual options
+```
+
+### **User Benefits**:
+- ✅ **Faster workflow**: Select all languages with one click instead of individually
+- ✅ **Better UX**: Clear visual indication of selection state  
+- ✅ **Professional feel**: Indeterminate checkbox shows partial selections
+- ✅ **Accessibility**: Uses Material-UI components for screen reader support
+
 *Last Updated: August 1, 2025*  
-*Status: Complete and Working*  
+*Status: Complete and Working + Enhanced UX*  
+*Version: 1.0.8 (includes Select All feature)*  
 *Next Steps: Bug testing and npm publish*

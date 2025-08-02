@@ -1,6 +1,6 @@
 {
   "name": "@hgillispie/lokalise-plugin",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Lokalise translation integration for Builder.io - Complete translation workflow from Builder.io to Lokalise and back",
   "keywords": [
     "builder.io",

@@ -65,6 +65,21 @@ export const LokaliseConfigurationEditor: React.FC<Props> = props => {
       return null;
     },
     // ========================================================================
+    // SELECT ALL COMPUTED PROPERTIES
+    // ========================================================================
+    // Helper properties for "Select All" checkbox functionality
+    get availableLanguages() {
+      return this.project?.languages.filter(lang => 
+        lang.lang_iso !== this.project?.base_language_iso
+      ) || [];
+    },
+    get isAllSelected() {
+      return this.targetLocales.length === this.availableLanguages.length && this.availableLanguages.length > 0;
+    },
+    get isSomeSelected() {
+      return this.targetLocales.length > 0 && !this.isAllSelected;
+    },
+    // ========================================================================
     // PROJECT DATA FETCHING
     // ========================================================================
     // Fetch full project details when user selects a project
@@ -166,29 +181,62 @@ export const LokaliseConfigurationEditor: React.FC<Props> = props => {
               placeholder="+ Add a language"
               renderValue={selected => (Array.isArray(selected) ? selected?.join(', ') : selected)}
               onChange={action(event => {
-                if (store.targetLocales.includes(event.target.value)) {
-                  // remove
-                  store.targetLocales = store.targetLocales.filter(
-                    locale => locale !== event.target.value
-                  );
+                if (event.target.value === 'select-all') {
+                  // Handle "Select All" toggle
+                  if (store.isAllSelected) {
+                    // Deselect all languages
+                    store.targetLocales = [];
+                  } else {
+                    // Select all available languages
+                    store.targetLocales = store.availableLanguages.map(lang => lang.lang_iso);
+                  }
                 } else {
-                  store.targetLocales = [event.target.value, ...store.targetLocales];
+                  // Handle individual language selection
+                  if (store.targetLocales.includes(event.target.value)) {
+                    // remove
+                    store.targetLocales = store.targetLocales.filter(
+                      locale => locale !== event.target.value
+                    );
+                  } else {
+                    store.targetLocales = [event.target.value, ...store.targetLocales];
+                  }
                 }
                 store.setValue();
               })}
             >
               {store.project ? (
-                store.project.languages
-                  .filter(lang => lang.lang_iso !== store.project?.base_language_iso) // exclude base language
-                  .map(lang => (
-                    <MenuItem key={lang.lang_iso} value={lang.lang_iso}>
-                      <Checkbox
-                        color="primary"
-                        checked={store.targetLocales.includes(lang.lang_iso)}
-                      />
-                      <ListItemText primary={`${lang.lang_name} (${lang.lang_iso})`} />
-                    </MenuItem>
-                  ))
+                [
+                  // "Select All" option at the top
+                  <MenuItem key="select-all" value="select-all">
+                    <Checkbox
+                      color="primary"
+                      checked={store.isAllSelected}
+                      indeterminate={store.isSomeSelected}
+                    />
+                    <ListItemText 
+                      primary="Select All Languages" 
+                      css={{ fontWeight: 'bold' }}
+                    />
+                  </MenuItem>,
+                  // Divider for visual separation
+                  <div key="divider" css={{ 
+                    height: '1px', 
+                    backgroundColor: '#e0e0e0', 
+                    margin: '8px 16px' 
+                  }} />,
+                  // Individual language options
+                  ...store.project.languages
+                    .filter(lang => lang.lang_iso !== store.project?.base_language_iso) // exclude base language
+                    .map(lang => (
+                      <MenuItem key={lang.lang_iso} value={lang.lang_iso}>
+                        <Checkbox
+                          color="primary"
+                          checked={store.targetLocales.includes(lang.lang_iso)}
+                        />
+                        <ListItemText primary={`${lang.lang_name} (${lang.lang_iso})`} />
+                      </MenuItem>
+                    ))
+                ]
               ) : (
                 <Typography>Pick a project first</Typography>
               )}
